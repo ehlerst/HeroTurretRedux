@@ -260,6 +260,33 @@ local local_trim = function(s)
     return (s:gsub("^%s*(.-)%s*$", "%1"))
  end
 
+local function update_range_recursive(table, range_custom_mod)
+    if type(table) ~= "table" then return end
+    
+    if table.max_range ~= nil then
+        table.max_range = table.max_range * range_custom_mod
+    end
+    if table.min_range ~= nil then
+        table.min_range = table.min_range * range_custom_mod
+    end
+    if table.max_length ~= nil then
+        table.max_length = table.max_length * range_custom_mod
+    end
+    if table.min_length ~= nil then
+        table.min_length = table.min_length * range_custom_mod
+    end
+    -- Also update beam range if applicable
+    if table.range ~= nil and table.type == "line" then
+        table.range = table.range * range_custom_mod
+    end
+
+    for _, v in pairs(table) do
+        if type(v) == "table" then
+            update_range_recursive(v, range_custom_mod)
+        end
+    end
+end
+
 local local_split = function(inputstr, sep)
     if sep == nil then
         sep = "%s"
@@ -314,11 +341,13 @@ function get_utils()
         },
         get_name_for = local_get_name_for,
         create_icon = local_create_icon,
-        recipe = {
-            find_recipes_for = local_find_recipes_for
-        },
-        parseCustomRankTable =local_parseCustomRankTable,
-        local_split = local_split,
-        local_trim = local_trim
-    }
-end
+                recipe = {
+                    find_recipes_for = local_find_recipes_for
+                },
+                parseCustomRankTable =local_parseCustomRankTable,
+                local_split = local_split,
+                local_trim = local_trim,
+                update_range_recursive = update_range_recursive
+            }
+        end
+        

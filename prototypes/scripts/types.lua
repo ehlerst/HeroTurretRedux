@@ -17,6 +17,7 @@ local recipes_of = heroturrets.util.recipe.find_recipes_for
 local parseCustomRankTable = heroturrets.util.parseCustomRankTable
 local local_split = heroturrets.util.local_split
 local local_trim = heroturrets.util.local_trim
+local update_range_recursive = heroturrets.util.update_range_recursive
 
 local tech = data.raw["technology"]
 --over all buff
@@ -717,90 +718,45 @@ local local_create_turret = function(turret,rank,rank_string,mod,custom_buff_mod
         if entity.attacking_speed ~= nil then entity.attacking_speed = entity.attacking_speed * attack_speed_custom_mod end
         if entity.prepare_range ~= nil then entity.prepare_range = entity.prepare_range * range_custom_mod end
         if entity.turret_rotation_speed ~= nil then entity.turret_rotation_speed = entity.turret_rotation_speed * turret_rotation_custom_mod end
-        if entity.manual_range_modifier ~= nil then entity.manual_range_modifier = entity.manual_range_modifier*range_custom_mod end
+        if entity.manual_range_modifier ~= nil then 
+            entity.manual_range_modifier = entity.manual_range_modifier*range_custom_mod 
+        end
         if entity.turn_after_shooting_cooldown ~= nil then 
             entity.turn_after_shooting_cooldown = (entity.turn_after_shooting_cooldown / cooldown_custom_mod)
             entity.turn_after_shooting_cooldown = math.min(180,math.max(entity.turn_after_shooting_cooldown,10))
         end
 
-        local m_range = nil
         if entity.attack_parameters ~= nil then
             -- Fortheking55 -- 03/30/2025 Changed from entity.attack_parameters.cooldown * (1 - (mod - 1)) 
             if entity.attack_parameters.cooldown ~= nil then entity.attack_parameters.cooldown = (entity.attack_parameters.cooldown / cooldown_custom_mod) end
 
-            --fix for railguns not being useless... just skip their range
-            if turret.item.name ~= "railgun-turret" then
-                if entity.attack_parameters.range ~= nil then entity.attack_parameters.range = entity.attack_parameters.range * range_custom_mod end                  
+            -- Only update range if it wasn't already handled by manual_range_modifier
+            if entity.manual_range_modifier == nil then
+                if entity.attack_parameters.range ~= nil then 
+                    entity.attack_parameters.range = entity.attack_parameters.range * range_custom_mod 
+                end
+                if entity.attack_parameters.min_range ~= nil then 
+                    entity.attack_parameters.min_range = entity.attack_parameters.min_range * range_custom_mod 
+                end
+            end
+            
+            if entity.attack_parameters.ammo_type ~= nil then
+                update_range_recursive(entity.attack_parameters.ammo_type, range_custom_mod)
             end
 
-            --TODO : Fix this to work for the beam turret
-            --for "beam" type projectile laser turrets, make sure the ammo can reach (modular turrets beam turret)
-            --make sure the beam can AT LEAST go to the range
-            ---if  entity.attack_parameters.ammo_type and entity.attack_parameters.type
-            ---    and entity.attack_parameters.type == "projectile" 
-            ---    and entity.attack_parameters.ammo_type.category == "laser" and entity.attack_parameters.range and entity.attack_parameters.ammo_type.action
-            ---    and  entity.attack_parameters.ammo_type.action.type and entity.attack_parameters.ammo_type.action.type == "line" then
-            ---        if entity.attack_parameters.range > entity.attack_parameters.ammo_type.action.range  then
-            ---            entity.attack_parameters.ammo_type.action.range = entity.attack_parameters.range
-            ---        end
-            ---    end
-
-            --if entity.attack_parameters.min_range ~= nil then entity.attack_parameters.min_range = entity.attack_parameters.min_range * (1-(mod-1)) end
-			if entity.attack_parameters.ammo_type ~= nil and entity.attack_parameters.ammo_type.action ~= nil then
-                if entity.attack_parameters.ammo_type.action.action_delivery ~= nil  and entity.attack_parameters.ammo_type.action.action_delivery.max_length ~= nil then
-                    entity.attack_parameters.ammo_type.action.action_delivery.max_length  = entity.attack_parameters.ammo_type.action.action_delivery.max_length  * range_custom_mod
-                    m_range = entity.attack_parameters.ammo_type.action.action_delivery.max_length
-                    
-                    if entity.attack_parameters.ammo_category ~= nil then                       
-                        if cannon_ammo_ranges[entity.attack_parameters.ammo_category] == nil then
-                            cannon_ammo_ranges[entity.attack_parameters.ammo_category] = m_range
-                        elseif cannon_ammo_ranges[entity.attack_parameters.ammo_category]<m_range then
-                            cannon_ammo_ranges[entity.attack_parameters.ammo_category] = m_range
-                        end
-                    elseif entity.attack_parameters.ammo_categories ~= nil then
-                        for i=1, #entity.attack_parameters.ammo_categories do
-                            local c = entity.attack_parameters.ammo_categories[i]
-                            if cannon_ammo_ranges[c] == nil then
-                                cannon_ammo_ranges[c] = m_range
-                            elseif cannon_ammo_ranges[c]<m_range then
-                                cannon_ammo_ranges[c] = m_range
-                            end
-                        end
+            -- Update cannon_ammo_ranges for compatibility
+            if entity.attack_parameters.range ~= nil then
+                local current_range = entity.attack_parameters.range
+                if entity.attack_parameters.ammo_category ~= nil then                       
+                    if cannon_ammo_ranges[entity.attack_parameters.ammo_category] == nil or cannon_ammo_ranges[entity.attack_parameters.ammo_category] < current_range then
+                        cannon_ammo_ranges[entity.attack_parameters.ammo_category] = current_range
                     end
-                end
-                if entity.attack_parameters.ammo_type.action.action_delivery ~= nil  and entity.attack_parameters.ammo_type.action.action_delivery.max_range ~= nil then
-                    entity.attack_parameters.ammo_type.action.action_delivery.max_range  = entity.attack_parameters.ammo_type.action.action_delivery.max_range  * range_custom_mod
-                    m_range = entity.attack_parameters.ammo_type.action.action_delivery.max_range
-                    if entity.attack_parameters.ammo_category ~= nil then                       
-                        if cannon_ammo_ranges[entity.attack_parameters.ammo_category] == nil then
-                            cannon_ammo_ranges[entity.attack_parameters.ammo_category] = m_range
-                        elseif cannon_ammo_ranges[entity.attack_parameters.ammo_category]<m_range then
-                            cannon_ammo_ranges[entity.attack_parameters.ammo_category] = m_range
+                elseif entity.attack_parameters.ammo_categories ~= nil then
+                    for i=1, #entity.attack_parameters.ammo_categories do
+                        local c = entity.attack_parameters.ammo_categories[i]
+                        if cannon_ammo_ranges[c] == nil or cannon_ammo_ranges[c] < current_range then
+                            cannon_ammo_ranges[c] = current_range
                         end
-                    elseif entity.attack_parameters.ammo_categories ~= nil then
-                        for i=1, #entity.attack_parameters.ammo_categories do
-                            local c = entity.attack_parameters.ammo_categories[i]
-                            if cannon_ammo_ranges[c] == nil then
-                                cannon_ammo_ranges[c] = m_range
-                            elseif cannon_ammo_ranges[c]<m_range then
-                                cannon_ammo_ranges[c] = m_range
-                            end
-                        end
-                    end
-                end
-            elseif entity.attack_parameters.ammo_category ~= nil and entity.attack_parameters.range ~= nil then
-                if cannon_ammo_ranges[entity.attack_parameters.ammo_category] == nil then
-                    cannon_ammo_ranges[entity.attack_parameters.ammo_category] = entity.attack_parameters.range
-                elseif cannon_ammo_ranges[entity.attack_parameters.ammo_category]<entity.attack_parameters.range then
-                    cannon_ammo_ranges[entity.attack_parameters.ammo_category] = entity.attack_parameters.range
-                end
-            elseif entity.attack_parameters.ammo_categories ~= nil and entity.attack_parameters.range ~= nil then
-                for i=1, #entity.attack_parameters.ammo_categories do
-                    local c = entity.attack_parameters.ammo_categories[i]
-                    if cannon_ammo_ranges[c] == nil then
-                        cannon_ammo_ranges[c] = entity.attack_parameters.range
-                    elseif cannon_ammo_ranges[c]<entity.attack_parameters.range then
-                        cannon_ammo_ranges[c] = entity.attack_parameters.range
                     end
                 end
             end
@@ -813,6 +769,7 @@ local local_create_turret = function(turret,rank,rank_string,mod,custom_buff_mod
                     local gun_name = "hero-turret-gun-"..rank.."-for-" ..entity.gun
                     if gun.attack_parameters.cooldown ~= nil then gun.attack_parameters.cooldown = (gun.attack_parameters.cooldown / cooldown_custom_mod)  end
                     if gun.attack_parameters.range ~= nil then gun.attack_parameters.range = gun.attack_parameters.range * range_custom_mod end
+                    update_range_recursive(gun.attack_parameters, range_custom_mod)
                     gun.name = gun_name
                     gun.localised_name = localised_name
                     gun.localised_description = localised_desc
