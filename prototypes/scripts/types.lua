@@ -17,6 +17,7 @@ local recipes_of = heroturrets.util.recipe.find_recipes_for
 local parseCustomRankTable = heroturrets.util.parseCustomRankTable
 local local_split = heroturrets.util.local_split
 local local_trim = heroturrets.util.local_trim
+local update_range_recursive = heroturrets.util.update_range_recursive
 
 local tech = data.raw["technology"]
 --over all buff
@@ -276,27 +277,6 @@ local update_ammo_turret_tech_old = function(entity, name, rank)
             if effect ~= nil then
                 table.insert(tech.effects, {type="turret-attack", turret_id = name, modifier = effect.modifier*(1+(0.25*rank))})
             end
-        end
-    end
-end
-
-local function update_range_recursive(table, range_custom_mod)
-    if type(table) ~= "table" then return end
-    
-    if table.max_range ~= nil then
-        table.max_range = table.max_range * range_custom_mod
-    end
-    if table.max_length ~= nil then
-        table.max_length = table.max_length * range_custom_mod
-    end
-    -- Also update beam range if applicable
-    if table.range ~= nil and table.type == "line" then
-        table.range = table.range * range_custom_mod
-    end
-
-    for _, v in pairs(table) do
-        if type(v) == "table" then
-            update_range_recursive(v, range_custom_mod)
         end
     end
 end
@@ -738,7 +718,9 @@ local local_create_turret = function(turret,rank,rank_string,mod,custom_buff_mod
         if entity.attacking_speed ~= nil then entity.attacking_speed = entity.attacking_speed * attack_speed_custom_mod end
         if entity.prepare_range ~= nil then entity.prepare_range = entity.prepare_range * range_custom_mod end
         if entity.turret_rotation_speed ~= nil then entity.turret_rotation_speed = entity.turret_rotation_speed * turret_rotation_custom_mod end
-        if entity.manual_range_modifier ~= nil then entity.manual_range_modifier = entity.manual_range_modifier*range_custom_mod end
+        if entity.manual_range_modifier ~= nil then 
+            entity.manual_range_modifier = entity.manual_range_modifier*range_custom_mod 
+        end
         if entity.turn_after_shooting_cooldown ~= nil then 
             entity.turn_after_shooting_cooldown = (entity.turn_after_shooting_cooldown / cooldown_custom_mod)
             entity.turn_after_shooting_cooldown = math.min(180,math.max(entity.turn_after_shooting_cooldown,10))
@@ -748,12 +730,15 @@ local local_create_turret = function(turret,rank,rank_string,mod,custom_buff_mod
             -- Fortheking55 -- 03/30/2025 Changed from entity.attack_parameters.cooldown * (1 - (mod - 1)) 
             if entity.attack_parameters.cooldown ~= nil then entity.attack_parameters.cooldown = (entity.attack_parameters.cooldown / cooldown_custom_mod) end
 
-            --fix for railguns not being useless... just skip their range
-            if turret.item.name ~= "railgun-turret" then
-                if entity.attack_parameters.range ~= nil then entity.attack_parameters.range = entity.attack_parameters.range * range_custom_mod end                  
+            -- Only update range if it wasn't already handled by manual_range_modifier
+            if entity.manual_range_modifier == nil then
+                if entity.attack_parameters.range ~= nil then 
+                    entity.attack_parameters.range = entity.attack_parameters.range * range_custom_mod 
+                end
+                if entity.attack_parameters.min_range ~= nil then 
+                    entity.attack_parameters.min_range = entity.attack_parameters.min_range * range_custom_mod 
+                end
             end
-
-            if entity.attack_parameters.min_range ~= nil then entity.attack_parameters.min_range = entity.attack_parameters.min_range * range_custom_mod end
             
             if entity.attack_parameters.ammo_type ~= nil then
                 update_range_recursive(entity.attack_parameters.ammo_type, range_custom_mod)
